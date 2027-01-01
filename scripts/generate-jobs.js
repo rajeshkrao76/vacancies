@@ -65,7 +65,9 @@ function schemaFor(j, canonical) {
 function pageFor(j) {
   const canonical = `${CAREER_BASE_URL}jobs/${slug(j.id)}/`;
   const applyUrl = `${CAREER_BASE_URL}?job=${encodeURIComponent(j.id)}&apply=1`;
-  const employer = j.company || 'Confidential';
+  const employer = j.companyIsPublic && j.company
+  ? j.company
+  : 'Confidential Client';
   const schema = schemaFor(j, canonical);
   const details = [
     detail('Job reference', j.id), detail('Company', employer), detail('Location', j.location),
