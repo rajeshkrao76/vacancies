@@ -1,0 +1,59 @@
+name: Build and Deploy Raveone Career Pages
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'index.html'
+      - 'scripts/**'
+      - '.github/workflows/**'
+  schedule:
+    - cron: '17 */6 * * *'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Generate static job pages and sitemap
+        env:
+          RAVEONE_API_URL: https://script.google.com/macros/s/AKfycbzHpS-q_JCBH9nNpaqfQMs74MqL6QEJfAJknq1U-OuPjpgC8bJaew1KVPZx66XFfSPe/exec
+          CAREER_BASE_URL: https://www.raveone.in/careers/
+        run: node scripts/generate-jobs.js
+
+      - name: Verify generated job pages
+        run: |
+          test -f dist/index.html
+          test -d dist/jobs
+          find dist/jobs -mindepth 2 -maxdepth 2 -name index.html -print
+          test "$(find dist/jobs -mindepth 2 -maxdepth 2 -name index.html | wc -l)" -gt 0
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
