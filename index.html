@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Careers | Raveone Consultants</title>
+<meta name="description" content="Explore current career opportunities with Raveone Consultants. Search blue-collar and white-collar jobs across India.">
+<style>
+:root{--navy:#142b4a;--blue:#1769aa;--ink:#172033;--muted:#64748b;--line:#e2e8f0;--bg:#f6f8fb}
+*{box-sizing:border-box}body{margin:0;font:15px/1.55 Arial,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:linear-gradient(120deg,#102844,#1d5686);color:#fff;padding:34px 5vw}
+.wrap{max-width:1120px;margin:auto}.brand{font-weight:700;letter-spacing:.3px}.hero h1{font-size:clamp(28px,4vw,42px);margin:24px 0 8px}.hero p{color:#dce8f4;margin:0}
+main{max-width:1120px;margin:26px auto;padding:0 18px}.toolbar{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;background:#fff;padding:14px;border:1px solid var(--line);border-radius:12px}
+input,select,textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;background:#fff}
+.section{margin:30px 0}.section h2{font-size:23px;margin-bottom:12px}.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;box-shadow:0 3px 12px #142b4a0a}
+.card h3{margin:0 0 6px;font-size:18px}.meta{color:var(--muted);font-size:13px}.tag{display:inline-block;background:#eaf2fa;color:#174d7c;border-radius:20px;padding:3px 9px;font-size:12px;margin:9px 4px 0 0}
+.actions{display:flex;gap:8px;margin-top:16px}.btn{border:0;border-radius:7px;padding:10px 14px;background:var(--blue);color:#fff;cursor:pointer;font-weight:600}.btn.secondary{background:#e9eef5;color:#233b58}
+.detail{background:#fff;border:1px solid var(--line);border-radius:12px;padding:24px;margin-top:20px}.detail h1{margin:0}.detail-content{margin:18px 0}.detail-content p{margin:0 0 12px}
+.hidden{display:none!important}.empty{padding:28px;background:#fff;border:1px dashed #cbd5e1;border-radius:10px;color:var(--muted);text-align:center}
+footer{text-align:center;color:var(--muted);padding:30px}
+dialog{border:0;border-radius:14px;padding:0;width:min(600px,94vw);box-shadow:0 20px 80px #0004}dialog::backdrop{background:#10203399}
+.modalhead{padding:18px 22px;background:#edf3f9;display:flex;justify-content:space-between}.modalbody{padding:22px;display:grid;gap:10px}.close{border:0;background:transparent;font-size:22px;cursor:pointer}
+@media(max-width:700px){.toolbar{grid-template-columns:1fr}.actions{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<header><div class="wrap hero">
+<div class="brand">RAVEONE CONSULTANTS</div>
+<h1>Find your next opportunity</h1>
+<p>Explore current openings across manufacturing, engineering, operations, sales, support and other functions.</p>
+</div></header>
+<main>
+<div id="listingView">
+<div class="toolbar">
+<input id="q" placeholder="Search job title, skills or industry" oninput="renderJobs()">
+<select id="loc" onchange="renderJobs()"><option value="">All locations</option></select>
+<select id="category" onchange="renderJobs()"><option value="">All job categories</option><option>Blue Collar</option><option>White Collar</option></select>
+</div>
+<section class="section"><h2>Blue Collar Opportunities</h2><div id="blue" class="cards"></div></section>
+<section class="section"><h2>White Collar Opportunities</h2><div id="white" class="cards"></div></section>
+</div>
+<div id="detailView" class="hidden"></div>
+</main>
+<footer>© <span id="year"></span> Raveone Consultants · Recruitment & Talent Solutions</footer>
+
+<dialog id="applyDialog">
+<div class="modalhead"><strong>Apply for this position</strong><button class="close" onclick="closeApply()">×</button></div>
+<form id="applyForm" class="modalbody" method="post" target="submitFrame">
+<input type="hidden" name="jobId" id="applyJobId">
+<label>Full name *<input name="name" required maxlength="150"></label>
+<label>Email<input name="email" type="email"></label>
+<label>Phone *<input name="phone" required maxlength="30"></label>
+<label>Current location<input name="location"></label>
+<label>Total experience<input name="experience" placeholder="e.g. 4 years"></label>
+<label>Education<input name="education"></label>
+<label>Resume link (Google Drive / Dropbox / URL)<input name="resumeLink" type="url"></label>
+<label>Cover note<textarea name="coverNote" rows="3"></textarea></label>
+<button class="btn" type="submit">Submit Application</button>
+<div id="applyMessage" class="meta" aria-live="polite"></div>
+</form>
+</dialog>
+<iframe name="submitFrame" id="submitFrame" style="display:none"></iframe>
+
+<script>
+/* Paste the deployed Apps Script Web App URL below. */
+const API_URL = 'https://script.google.com/macros/s/AKfycbzHpS-q_JCBH9nNpaqfQMs74MqL6QEJfAJknq1U-OuPjpgC8bJaew1KVPZx66XFfSPe/exec';
+let allJobs = [];
+let currentJob = null;
+
+document.getElementById('year').textContent = new Date().getFullYear();
+window.addEventListener('message', e => {
+  if (e.data && e.data.type === 'RAVEONE_APPLICATION') {
+    const box = document.getElementById('applyMessage');
+    box.textContent = e.data.ok ? 'Thank you. Your application has been received.' : (e.data.error || 'Unable to submit. Please try again.');
+    if (e.data.ok) document.getElementById('applyForm').reset();
+  }
+});
+
+function api(action, params={}) {
+  return new Promise((resolve,reject)=>{
+    if (!API_URL || API_URL.includes('PASTE_YOUR')) return reject(new Error('Career page API URL is not configured.'));
+    const callback = 'raveone_cb_' + Math.random().toString(36).slice(2);
+    const script = document.createElement('script');
+    const timer = setTimeout(()=>{cleanup();reject(new Error('The careers service did not respond.'));},15000);
+    function cleanup(){clearTimeout(timer);delete window[callback];script.remove();}
+    window[callback] = data=>{cleanup();resolve(data);};
+    const query = new URLSearchParams({...params,action,callback}).toString();
+    script.src = API_URL + (API_URL.includes('?')?'&':'?') + query;
+    script.onerror=()=>{cleanup();reject(new Error('Unable to connect to careers service.'));};
+    document.body.appendChild(script);
+  });
+}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function fmtSalary(j){
+  if(!j.minSalary&&!j.maxSalary)return '';
+  const currency=j.currency||'INR', unit=j.salaryUnit||'YEAR';
+  const a=j.minSalary?Number(j.minSalary).toLocaleString('en-IN'):'';
+  const b=j.maxSalary?Number(j.maxSalary).toLocaleString('en-IN'):'';
+  return currency+' '+(a&&b?a+' – '+b:(a||b))+' / '+unit.toLowerCase();
+}
+function card(j){
+ return `<article class="card"><h3>${esc(j.title)}</h3><div class="meta">${esc(j.location)}${j.industry?' · '+esc(j.industry):''}</div>
+ <span class="tag">${esc(j.category)}</span>${j.employmentType?`<span class="tag">${esc(j.employmentType.replaceAll('_',' '))}</span>`:''}
+ ${j.minExperience!==''||j.maxExperience!==''?`<div class="meta" style="margin-top:10px">Experience: ${esc(j.minExperience||'0')} – ${esc(j.maxExperience||'') } years</div>`:''}
+ ${fmtSalary(j)?`<div class="meta">${esc(fmtSalary(j))}</div>`:''}
+ <div class="actions"><button class="btn" onclick="openJob('${encodeURIComponent(j.id)}')">View Details</button><button class="btn secondary" onclick="openApply('${encodeURIComponent(j.id)}')">Apply</button></div></article>`;
+}
+function renderJobs(){
+ const query=document.getElementById('q').value.toLowerCase();
+ const loc=document.getElementById('loc').value;
+ const cat=document.getElementById('category').value;
+ const filtered=allJobs.filter(j=>{
+  const hay=[j.title,j.location,j.skills,j.industry,j.description].join(' ').toLowerCase();
+  return (!query||hay.includes(query))&&(!loc||j.location===loc)&&(!cat||j.category===cat);
+ });
+ ['Blue Collar','White Collar'].forEach(c=>{
+  const target=document.getElementById(c==='Blue Collar'?'blue':'white');
+  const jobs=filtered.filter(j=>(j.category||'White Collar')===c);
+  target.innerHTML=jobs.length?jobs.map(card).join(''):'<div class="empty">No current openings in this category.</div>';
+ });
+}
+async function loadJobs(){
+ try{
+  const data=await api('jobs');if(!data.ok)throw new Error(data.error||'Unable to load jobs.');
+  allJobs=data.jobs||[];
+  const locations=[...new Set(allJobs.map(j=>j.location).filter(Boolean))].sort();
+  document.getElementById('loc').innerHTML='<option value="">All locations</option>'+locations.map(l=>`<option>${esc(l)}</option>`).join('');
+  const jobId=new URLSearchParams(location.search).get('job');
+  if(jobId) await openJob(encodeURIComponent(jobId)); else renderJobs();
+ }catch(e){document.getElementById('blue').innerHTML='<div class="empty">'+esc(e.message)+'</div>';document.getElementById('white').innerHTML='';}
+}
+async function openJob(encodedId){
+ const id=decodeURIComponent(encodedId);
+ try{
+  let j=allJobs.find(x=>String(x.id)===String(id));
+  if(!j){const data=await api('job',{id});if(!data.ok)throw new Error(data.error||'Job not found.');j=data.job;}
+  currentJob=j;
+  document.getElementById('listingView').classList.add('hidden');
+  const detail=document.getElementById('detailView');detail.classList.remove('hidden');
+  detail.innerHTML=`<div class="detail"><button class="btn secondary" onclick="backToJobs()">← All jobs</button>
+  <h1 style="margin-top:18px">${esc(j.title)}</h1><div class="meta">${esc(j.location)} · ${esc(j.category)} · ${esc(j.publicClientLabel||'Confidential Client')}</div>
+  <div class="detail-content">${safeDescription(j.description)}
+  ${j.requirements?'<h3>Requirements</h3>'+safeDescription(j.requirements):''}
+  ${j.skills?'<h3>Skills</h3><p>'+esc(j.skills)+'</p>':''}
+  ${j.education?'<h3>Education</h3><p>'+esc(j.education)+'</p>':''}
+  ${j.benefits?'<h3>Benefits</h3><p>'+esc(j.benefits)+'</p>':''}</div>
+  <div class="meta">${j.minExperience!==''||j.maxExperience!==''?'Experience: '+esc(j.minExperience||'0')+' – '+esc(j.maxExperience||'')+' years':''}
+  ${fmtSalary(j)?' · '+esc(fmtSalary(j)):''}</div>
+  <div class="actions"><button class="btn" onclick="openApply('${encodeURIComponent(j.id)}')">Apply for this Job</button></div></div>`;
+  const u=new URL(location.href);u.searchParams.set('job',j.id);history.pushState({},'',u);
+  addJobSchema(j);
+ }catch(e){document.getElementById('detailView').classList.remove('hidden');document.getElementById('detailView').innerHTML='<div class="empty">'+esc(e.message)+'</div>';}
+}
+function safeDescription(s){
+ // Job descriptions are authored internally; sanitize to a small formatting allow-list.
+ const template=document.createElement('template');template.innerHTML=String(s||'');
+ template.content.querySelectorAll('script,style,iframe,object,embed,form').forEach(n=>n.remove());
+ template.content.querySelectorAll('*').forEach(el=>{
+  [...el.attributes].forEach(a=>{if(!['href','target','rel'].includes(a.name.toLowerCase()))el.removeAttribute(a.name);});
+  if(el.tagName==='A'){el.setAttribute('rel','noopener noreferrer');el.setAttribute('target','_blank');}
+ });
+ return template.innerHTML;
+}
+function addJobSchema(j){
+ document.getElementById('job-schema')?.remove();
+ const schema={'@context':'https://schema.org','@type':'JobPosting','title':j.title,
+  'description':j.description,'datePosted':j.postedDate,
+  'hiringOrganization':{'@type':'Organization','name':'confidential'},
+  'identifier':{'@type':'PropertyValue','name':'Raveone Consultants','value':j.id},
+  'employmentType':j.employmentType||'FULL_TIME','url':j.url||location.href};
+ if(j.validThrough)schema.validThrough=j.validThrough;
+ if(j.addressLocality||j.country)schema.jobLocation={'@type':'Place','address':{'@type':'PostalAddress',
+  'addressLocality':j.addressLocality||j.location,'addressRegion':j.addressRegion||undefined,
+  'postalCode':j.postalCode||undefined,'addressCountry':j.country||'IN'}};
+ if(j.minSalary||j.maxSalary){
+  const val={'@type':'QuantitativeValue','unitText':j.salaryUnit||'YEAR'};
+  if(j.minSalary)val.minValue=Number(j.minSalary);if(j.maxSalary)val.maxValue=Number(j.maxSalary);
+  schema.baseSalary={'@type':'MonetaryAmount','currency':j.currency||'INR','value':val};
+ }
+ const s=document.createElement('script');s.id='job-schema';s.type='application/ld+json';s.textContent=JSON.stringify(schema);document.head.appendChild(s);
+}
+function backToJobs(){
+ document.getElementById('detailView').classList.add('hidden');document.getElementById('listingView').classList.remove('hidden');
+ document.getElementById('job-schema')?.remove();const u=new URL(location.href);u.searchParams.delete('job');history.pushState({},'',u);
+}
+function openApply(id){document.getElementById('applyJobId').value=decodeURIComponent(id);document.getElementById('applyMessage').textContent='';document.getElementById('applyDialog').showModal();}
+function closeApply(){document.getElementById('applyDialog').close();}
+document.getElementById('applyForm').addEventListener('submit',()=>{
+ document.getElementById('applyMessage').textContent='Submitting application…';
+ document.getElementById('applyForm').action=API_URL;
+});
+window.addEventListener('popstate',()=>{const id=new URLSearchParams(location.search).get('job');if(id)openJob(encodeURIComponent(id));else backToJobs();});
+loadJobs();
+</script>
+</body></html>
