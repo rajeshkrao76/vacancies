@@ -3,7 +3,7 @@ const path = require('path');
 
 // Public read-only endpoint. This URL is already used by the career page.
 const API_URL = process.env.RAVEONE_API_URL || 'https://script.google.com/macros/s/AKfycbzHpS-q_JCBH9nNpaqfQMs74MqL6QEJfAJknq1U-OuPjpgC8bJaew1KVPZx66XFfSPe/exec';
-const CAREER_BASE_URL = (process.env.CAREER_BASE_URL || 'https://www.raveone.in/careers/').replace(/\/?$/, '/');
+const CAREER_BASE_URL = (process.env.CAREER_BASE_URL || 'https://jobs.raveone.in/').replace(/\/?$/, '/');
 const ROOT = path.resolve(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
 
