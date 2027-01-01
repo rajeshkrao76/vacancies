@@ -20,7 +20,10 @@ input,select,textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-ra
 footer{text-align:center;color:var(--muted);padding:30px}
 dialog{border:0;border-radius:14px;padding:0;width:min(600px,94vw);box-shadow:0 20px 80px #0004}dialog::backdrop{background:#10203399}
 .modalhead{padding:18px 22px;background:#edf3f9;display:flex;justify-content:space-between}.modalbody{padding:22px;display:grid;gap:10px}.close{border:0;background:transparent;font-size:22px;cursor:pointer}
-@media(max-width:700px){.toolbar{grid-template-columns:1fr}.actions{flex-wrap:wrap}}
+ .job-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 4px}
+.job-tab{border:1px solid #cbd5e1;background:#fff;color:#233b58;border-radius:999px;padding:11px 17px;font-weight:700;cursor:pointer}
+.job-tab.active{background:var(--navy);border-color:var(--navy);color:#fff}
+@media(max-width:700px){.toolbar{grid-template-columns:1fr}.actions{flex-wrap:wrap}.job-tabs{display:grid;grid-template-columns:1fr}.job-tab{text-align:center}}
 </style>
 </head>
 <body>
@@ -34,10 +37,13 @@ dialog{border:0;border-radius:14px;padding:0;width:min(600px,94vw);box-shadow:0 
 <div class="toolbar">
 <input id="q" placeholder="Search job title, skills or industry" oninput="renderJobs()">
 <select id="loc" onchange="renderJobs()"><option value="">All locations</option></select>
-<select id="category" onchange="renderJobs()"><option value="">All job categories</option><option>Blue Collar</option><option>White Collar</option></select>
+<div class="job-tabs" role="tablist" aria-label="Job categories">
+<button type="button" class="job-tab active" role="tab" aria-selected="true" data-category="All" onclick="setJobTab('All',this)">All Opportunities</button>
+<button type="button" class="job-tab" role="tab" aria-selected="false" data-category="Blue Collar" onclick="setJobTab('Blue Collar',this)">Technical &amp; Operations</button>
+<button type="button" class="job-tab" role="tab" aria-selected="false" data-category="White Collar" onclick="setJobTab('White Collar',this)">Professional &amp; Corporate</button>
 </div>
-<section class="section"><h2>Blue Collar Opportunities</h2><div id="blue" class="cards"></div></section>
-<section class="section"><h2>White Collar Opportunities</h2><div id="white" class="cards"></div></section>
+</div>
+<section class="section"><h2 id="jobsHeading">All Opportunities</h2><div id="jobs" class="cards"></div></section>
 </div>
 <div id="detailView" class="hidden"></div>
 </main>
@@ -79,9 +85,20 @@ document.getElementById('year').textContent = new Date().getFullYear();
 window.addEventListener('message', e => {
   if (e.data && e.data.type === 'RAVEONE_APPLICATION') {
     const box = document.getElementById('applyMessage');
-    box.textContent = e.data.ok ? 'Thank you. Your application has been received.' : (e.data.error || 'Unable to submit. Please try again.');
-    document.getElementById('submitApplicationBtn').disabled = false;
-    if (e.data.ok) document.getElementById('applyForm').reset();
+    const button = document.getElementById('submitApplicationBtn');
+    if (e.data.ok) {
+      box.textContent = 'Thank you. Your application has been received.';
+      button.disabled = false;
+      document.getElementById('applyForm').reset();
+      // Close the application modal after a short success confirmation.
+      setTimeout(() => {
+        const dlg = document.getElementById('applyDialog');
+        if (dlg.open) dlg.close();
+      }, 1400);
+    } else {
+      box.textContent = e.data.error || 'Unable to submit. Please try again.';
+      button.disabled = false;
+    }
   }
 });
 
@@ -100,6 +117,11 @@ function api(action, params={}) {
   });
 }
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function categoryLabel(category){
+ return category === 'Blue Collar' ? 'Technical & Operations'
+      : category === 'White Collar' ? 'Professional & Corporate'
+      : (category || 'Professional & Corporate');
+}
 function fmtSalary(j){
   if(!j.minSalary&&!j.maxSalary)return '';
   const currency=j.currency||'INR', unit=j.salaryUnit||'YEAR';
@@ -109,24 +131,39 @@ function fmtSalary(j){
 }
 function card(j){
  return `<article class="card"><h3>${esc(j.title)}</h3><div class="meta">${esc(j.location)}${j.industry?' · '+esc(j.industry):''}</div>
- <span class="tag">${esc(j.category)}</span>${j.employmentType?`<span class="tag">${esc(j.employmentType.replaceAll('_',' '))}</span>`:''}
+ <span class="tag">${esc(categoryLabel(j.category))}</span>${j.employmentType?`<span class="tag">${esc(j.employmentType.replaceAll('_',' '))}</span>`:''}
  ${j.minExperience!==''||j.maxExperience!==''?`<div class="meta" style="margin-top:10px">Experience: ${esc(j.minExperience||'0')} – ${esc(j.maxExperience||'') } years</div>`:''}
  ${fmtSalary(j)?`<div class="meta">${esc(fmtSalary(j))}</div>`:''}
  <div class="actions"><button class="btn" onclick="openJob('${encodeURIComponent(j.id)}')">View Details</button><button class="btn secondary" onclick="openApply('${encodeURIComponent(j.id)}')">Apply</button></div></article>`;
 }
+let activeJobCategory = 'All';
+
+function setJobTab(category, button) {
+ activeJobCategory = category;
+ document.querySelectorAll('.job-tab').forEach(tab => {
+  const active = tab === button;
+  tab.classList.toggle('active', active);
+  tab.setAttribute('aria-selected', active ? 'true' : 'false');
+ });
+ const labels = {
+  'All':'All Opportunities',
+  'Blue Collar':'Technical & Operations',
+  'White Collar':'Professional & Corporate'
+ };
+ document.getElementById('jobsHeading').textContent = labels[category] || 'All Opportunities';
+ renderJobs();
+}
+
 function renderJobs(){
  const query=document.getElementById('q').value.toLowerCase();
  const loc=document.getElementById('loc').value;
- const cat=document.getElementById('category').value;
  const filtered=allJobs.filter(j=>{
   const hay=[j.title,j.location,j.skills,j.industry,j.description].join(' ').toLowerCase();
-  return (!query||hay.includes(query))&&(!loc||j.location===loc)&&(!cat||j.category===cat);
+  const categoryMatch = activeJobCategory === 'All' || (j.category || 'White Collar') === activeJobCategory;
+  return categoryMatch && (!query||hay.includes(query)) && (!loc||j.location===loc);
  });
- ['Blue Collar','White Collar'].forEach(c=>{
-  const target=document.getElementById(c==='Blue Collar'?'blue':'white');
-  const jobs=filtered.filter(j=>(j.category||'White Collar')===c);
-  target.innerHTML=jobs.length?jobs.map(card).join(''):'<div class="empty">No current openings in this category.</div>';
- });
+ const target=document.getElementById('jobs');
+ target.innerHTML=filtered.length?filtered.map(card).join(''):'<div class="empty">No current openings in this category.</div>';
 }
 async function loadJobs(){
  try{
@@ -136,7 +173,7 @@ async function loadJobs(){
   document.getElementById('loc').innerHTML='<option value="">All locations</option>'+locations.map(l=>`<option>${esc(l)}</option>`).join('');
   const jobId=new URLSearchParams(location.search).get('job');
   if(jobId) await openJob(encodeURIComponent(jobId)); else renderJobs();
- }catch(e){document.getElementById('blue').innerHTML='<div class="empty">'+esc(e.message)+'</div>';document.getElementById('white').innerHTML='';}
+  }catch(e){document.getElementById('jobs').innerHTML='<div class="empty">'+esc(e.message)+'</div>';}
 }
 async function openJob(encodedId){
  const id=decodeURIComponent(encodedId);
@@ -147,7 +184,7 @@ async function openJob(encodedId){
   document.getElementById('listingView').classList.add('hidden');
   const detail=document.getElementById('detailView');detail.classList.remove('hidden');
   detail.innerHTML=`<div class="detail"><button class="btn secondary" onclick="backToJobs()">← All jobs</button>
-  <h1 style="margin-top:18px">${esc(j.title)}</h1><div class="meta">${esc(j.location)} · ${esc(j.category)} · ${esc(j.publicClientLabel||'Confidential Client')}</div>
+  <h1 style="margin-top:18px">${esc(j.title)}</h1><div class="meta">${esc(j.location)} · ${esc(categoryLabel(j.category))} · ${esc(j.publicClientLabel||'Confidential Client')}</div>
   <div class="detail-content">${safeDescription(j.description)}
   ${j.requirements?'<h3>Requirements</h3>'+safeDescription(j.requirements):''}
   ${j.skills?'<h3>Skills</h3><p>'+esc(j.skills)+'</p>':''}
