@@ -39,7 +39,7 @@ jobs:
       - name: Generate static job pages and sitemap
         env:
           RAVEONE_API_URL: https://script.google.com/macros/s/AKfycbzHpS-q_JCBH9nNpaqfQMs74MqL6QEJfAJknq1U-OuPjpgC8bJaew1KVPZx66XFfSPe/exec
-          CAREER_BASE_URL: https://www.raveone.in/careers/
+          CAREER_BASE_URL: https://jobs.raveone.in/
         run: node scripts/generate-jobs.js
 
       - name: Copy custom domain configuration
