@@ -42,6 +42,9 @@ jobs:
           CAREER_BASE_URL: https://www.raveone.in/careers/
         run: node scripts/generate-jobs.js
 
+      - name: Copy custom domain configuration
+        run: cp CNAME dist/CNAME
+
       - name: Verify generated job pages
         run: |
           test -f dist/index.html
