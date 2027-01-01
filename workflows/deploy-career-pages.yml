@@ -26,6 +26,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -38,13 +42,16 @@ jobs:
       - name: Generate static job pages and sitemap
         env:
           RAVEONE_API_URL: https://script.google.com/macros/s/AKfycbzHpS-q_JCBH9nNpaqfQMs74MqL6QEJfAJknq1U-OuPjpgC8bJaew1KVPZx66XFfSPe/exec
-          CAREER_BASE_URL: https://jobs.raveone.in/  
+          CAREER_BASE_URL: https://jobs.raveone.in/
         run: node scripts/generate-jobs.js
 
       - name: Verify generated J001 page
         run: |
           test -f dist/jobs/J001/index.html
-          echo "J001 job page generated successfully."
+          ! grep -q 'www.raveone.in/careers' dist/jobs/J001/index.html
+          grep -q 'https://jobs.raveone.in/?job=J001&apply=1' dist/jobs/J001/index.html
+          grep -q 'https://jobs.raveone.in/' dist/jobs/J001/index.html
+          echo "J001 page and links verified successfully."
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
